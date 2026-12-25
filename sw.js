@@ -1,5 +1,5 @@
 // tapgrid service worker: network-first for the page, cache-first for assets.
-const VERSION = 'v9';
+const VERSION = 'v10';
 const CACHE = 'tap-grid-' + VERSION;
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
@@ -16,6 +16,14 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then((clients) => {
+        // A page opened with an older worker reloads itself once, so nobody stays on a stale build.
+        clients.forEach((client) => {
+          if (client.url.indexOf(self.registration.scope) !== 0) return;
+          client.navigate(client.url).catch(() => {});
+        });
+      })
   );
 });
 
