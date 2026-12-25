@@ -1,5 +1,5 @@
 // tapgrid service worker: network-first for the page, cache-first for assets.
-const VERSION = 'v10';
+const VERSION = 'v11';
 const CACHE = 'tap-grid-' + VERSION;
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
