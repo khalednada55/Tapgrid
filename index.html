@@ -60,25 +60,10 @@ body {
 .topbar h1 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; }
 .topbar .today { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.body { padding: 16px 20px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+.body { padding: 18px 20px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }
 .hint { margin: 0; font-size: 13px; line-height: 1.75; color: var(--ink-2); }
 
-.summary { display: flex; flex-direction: column; gap: 10px; }
-.progress { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, .05); }
-.progress span { display: block; height: 100%; transition: width .22s ease; }
-.progress span:first-child { border-start-start-radius: 999px; border-end-start-radius: 999px; }
-.progress span:last-child { border-start-end-radius: 999px; border-end-end-radius: 999px; }
 
-.legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 9px; border-radius: 999px;
-  background: rgba(255, 255, 255, .04); border: 1px solid var(--line);
-  font-size: 12.5px; line-height: 1.5;
-}
-.dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
-.nm { font-weight: 600; }
-.ct { min-width: 18px; padding: 0 5px; border-radius: 999px; background: rgba(255, 255, 255, .07); color: #b9cbd0; font-size: 12px; line-height: 1.6; text-align: center; font-variant-numeric: tabular-nums; }
 
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .cell {
@@ -138,7 +123,7 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .name { animation: none; }
-  .cell, .btn, .progress span { transition: none; }
+  .cell, .btn { transition: none; }
   .cell.pulse::after { animation: none; }
 }
 </style>
@@ -151,10 +136,6 @@ body {
   </header>
   <main class="body">
     <p class="hint">دوسة على المربع تغيّر الاسم واللون وتكتب تاريخ اليوم. دوسة مطوّلة على المربع تفضّيه لوحده.</p>
-    <section class="summary" aria-label="ملخص النهاردة">
-      <div class="progress" id="progress" aria-hidden="true"></div>
-      <ul class="legend" id="legend"></ul>
-    </section>
     <div class="grid" id="grid" role="group" aria-label="مربعات الأسامي"></div>
     <div class="actions">
       <button type="button" class="btn undo" id="undo" disabled>تراجع</button>
@@ -267,8 +248,6 @@ body {
 
   var state = load();
   var grid = document.getElementById('grid');
-  var legend = document.getElementById('legend');
-  var progress = document.getElementById('progress');
   var undoBtn = document.getElementById('undo');
   var resetBtn = document.getElementById('reset');
   var noteEl = document.getElementById('note');
@@ -279,48 +258,8 @@ body {
     noteEl.textContent = storageOK ? '' : 'المتصفح ده مش بيسمح بالحفظ، فالحالة هتضيع لما تقفل الصفحة.';
   }
 
-  function counts() {
-    var c = [0, 0, 0];
-    var src = (state.taps && state.taps.by) || c;
-    for (var i = 0; i < 3; i++) c[i] = Number(src[i]) || 0;
-    return c;
-  }
 
-  function drawSummary() {
-    var c = counts();
-    var total = c[0] + c[1] + c[2];
-    progress.innerHTML = '';
-    if (total > 0) {
-      c.forEach(function (value, index) {
-        if (!value) return;
-        var span = document.createElement('span');
-        span.style.width = (value / total * 100) + '%';
-        span.style.background = NAMES[index].color;
-        progress.appendChild(span);
-      });
-    }
-  }
 
-  function drawLegend() {
-    var c = counts();
-    legend.innerHTML = '';
-    NAMES.forEach(function (name, i) {
-      var li = document.createElement('li');
-      li.className = 'chip';
-      var dot = document.createElement('span');
-      dot.className = 'dot';
-      dot.style.background = name.color;
-      var label = document.createElement('span');
-      label.className = 'nm';
-      label.textContent = name.label;
-      label.style.color = name.color;
-      var count = document.createElement('span');
-      count.className = 'ct';
-      count.textContent = ar(c[i]);
-      li.appendChild(dot); li.appendChild(label); li.appendChild(count);
-      legend.appendChild(li);
-    });
-  }
 
   function drawCell(cell, index) {
     var s = state.squares[index];
@@ -345,8 +284,6 @@ body {
 
   function drawAll() {
     for (var i = 0; i < COUNT; i++) drawCell(grid.children[i], i);
-    drawLegend();
-    drawSummary();
     undoBtn.disabled = state.history.length === 0;
   }
 
