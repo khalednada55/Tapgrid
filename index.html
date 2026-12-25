@@ -126,6 +126,53 @@ body {
   .cell, .btn { transition: none; }
   .cell.pulse::after { animation: none; }
 }
+
+.note-text {
+  font-size: 10.5px; line-height: 1.35; color: rgba(255, 255, 255, .82);
+  text-align: center; padding: 0 8px; margin-top: 1px; max-width: 100%;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; word-break: break-word; overflow-wrap: anywhere;
+}
+.note-text.solo { font-size: 12px; line-height: 1.5; color: rgba(226, 240, 242, .82); -webkit-line-clamp: 3; }
+body.sheet-open { overflow: hidden; }
+
+.sheet-layer { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+.sheet-layer[hidden] { display: none; }
+.sheet-backdrop {
+  position: absolute; inset: 0; border: 0; padding: 0;
+  background: rgba(3, 10, 14, .62); backdrop-filter: blur(2px);
+  animation: sheetFade .18s ease-out both;
+}
+.sheet {
+  position: relative; width: 100%; max-width: 540px;
+  background: #0d2630; border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 20px 20px 0 0;
+  padding: 10px 18px calc(16px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 9px;
+  max-height: 84vh; overflow: hidden;
+  box-shadow: 0 -14px 44px rgba(0, 0, 0, .5);
+  animation: sheetUp .26s cubic-bezier(.22, .9, .28, 1) both;
+}
+.sheet-grip { width: 42px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .18); align-self: center; }
+.sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.sheet-title { font-size: 16px; font-weight: 600; color: var(--ink); }
+.sheet-sub { font-size: 12px; color: var(--ink-3); }
+.sheet-label { font-size: 12.5px; color: var(--ink-3); }
+.sheet-note {
+  width: 100%; box-sizing: border-box; min-height: 84px; max-height: 38vh; resize: none; flex: 1 1 auto;
+  padding: 11px 12px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .04);
+  color: var(--ink); font-family: inherit; font-size: 15px; line-height: 1.65;
+}
+.sheet-note::placeholder { color: rgba(147, 169, 175, .8); }
+.sheet-note:focus { outline: none; border-color: rgba(47, 111, 237, .75); box-shadow: 0 0 0 3px rgba(47, 111, 237, .18); }
+.sheet-actions { display: flex; gap: 8px; margin-top: 2px; }
+.sheet-actions .btn { min-height: 46px; }
+.sheet-save { flex: 1.5; background: #2f6fed; border-color: transparent; color: #fff; }
+.sheet-clear { flex: 1.1; color: #f2b6a4; border-color: rgba(242, 182, 164, .28); }
+.sheet-cancel { flex: .9; color: #b9cbd0; }
+@keyframes sheetFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 </style>
 </head>
 <body>
@@ -135,7 +182,7 @@ body {
     <span class="today" id="today"></span>
   </header>
   <main class="body">
-    <p class="hint">دوسة على المربع تغيّر الاسم واللون وتكتب تاريخ اليوم. دوسة مطوّلة على المربع تفضّيه لوحده.</p>
+    <p class="hint">دوسة على المربع تغيّر الاسم واللون وتكتب تاريخ اليوم. دوسة مطوّلة تفتح ملاحظة على المربع.</p>
     <div class="grid" id="grid" role="group" aria-label="مربعات الأسامي"></div>
     <div class="actions">
       <button type="button" class="btn undo" id="undo" disabled>تراجع</button>
@@ -143,6 +190,23 @@ body {
     </div>
     <p class="kbd">على الكيبورد: الأرقام ١–٨ بتغيّر المربعات، ومسافة بترجّع آخر دوسة.</p>
     <p class="note" id="note" role="status"></p>
+    <div class="sheet-layer" id="sheet" hidden>
+      <button type="button" class="sheet-backdrop" id="sheetBackdrop" aria-label="إغلاق"></button>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="ملاحظة المربع">
+        <span class="sheet-grip" aria-hidden="true"></span>
+        <div class="sheet-head">
+          <span class="sheet-title" id="sheetTitle"></span>
+          <span class="sheet-sub" id="sheetSub"></span>
+        </div>
+        <label class="sheet-label" for="sheetNote">ملاحظة</label>
+        <textarea class="sheet-note" id="sheetNote" rows="4" dir="rtl" placeholder="اكتب حاجة عن المربع ده…"></textarea>
+        <div class="sheet-actions">
+          <button type="button" class="btn sheet-save" id="sheetSave">حفظ</button>
+          <button type="button" class="btn sheet-clear" id="sheetClear">مسح المربع</button>
+          <button type="button" class="btn sheet-cancel" id="sheetCancel">إلغاء</button>
+        </div>
+      </div>
+    </div>
     <p class="closing">مفيش حاجة بتتبعت لحد. لو المتصفح سمح بالحفظ، الحالة بتفضل على الجهاز وبترجع زي ما هي لما تفتح الصفحة تاني.</p>
   </main>
 </div>
@@ -175,7 +239,7 @@ body {
   }
   function emptySquares() {
     var out = [];
-    for (var i = 0; i < COUNT; i++) out.push({ n: 0, d: '' });
+    for (var i = 0; i < COUNT; i++) out.push({ n: 0, d: '', note: '' });
     return out;
   }
   function cleanSquares(list) {
@@ -184,7 +248,7 @@ body {
       var n = Number(s && s.n);
       if (!isFinite(n) || n < 0 || n > 3) n = 0;
       n = Math.round(n);
-      return { n: n, d: n === 0 ? '' : String((s && s.d) || '') };
+      return { n: n, d: n === 0 ? '' : String((s && s.d) || ''), note: String((s && s.note) || '') };
     });
   }
   function defaultState() {
@@ -224,7 +288,7 @@ body {
     try { window.localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { storageOK = false; drawNote(); }
   }
-  function copySquares(list) { return list.map(function (s) { return { n: s.n, d: s.d }; }); }
+  function copySquares(list) { return list.map(function (s) { return { n: s.n, d: s.d, note: s.note || '' }; }); }
   function pushHistory(counted) {
     state.history.push({ s: copySquares(state.squares), tap: typeof counted === 'number' ? counted : null });
     if (state.history.length > HISTORY_LIMIT) state.history.shift();
@@ -263,10 +327,12 @@ body {
 
   function drawCell(cell, index) {
     var s = state.squares[index];
-    cell.className = 'cell' + (s.n ? ' is-set' : '');
+    var note = s.note || '';
+    cell.className = 'cell' + (s.n ? ' is-set' : '') + (note ? ' has-note' : '');
     cell.style.backgroundColor = s.n ? NAMES[s.n - 1].color : '';
+    cell.innerHTML = '';
+    var label;
     if (s.n) {
-      cell.innerHTML = '';
       var name = document.createElement('span');
       name.className = 'name';
       name.textContent = NAMES[s.n - 1].label;
@@ -275,11 +341,25 @@ body {
       date.textContent = fmt(s.d);
       cell.appendChild(name);
       cell.appendChild(date);
-      cell.setAttribute('aria-label', 'مربع ' + ar(index + 1) + ': ' + NAMES[s.n - 1].label + '، ' + fmt(s.d));
+      label = 'مربع ' + ar(index + 1) + ': ' + NAMES[s.n - 1].label + '، ' + fmt(s.d);
+      if (note) {
+        var noteEl = document.createElement('span');
+        noteEl.className = 'note-text';
+        noteEl.textContent = note;
+        cell.appendChild(noteEl);
+        label += '، ملاحظة: ' + note;
+      }
+    } else if (note) {
+      var solo = document.createElement('span');
+      solo.className = 'note-text solo';
+      solo.textContent = note;
+      cell.appendChild(solo);
+      label = 'مربع ' + ar(index + 1) + ': فاضي، ملاحظة: ' + note;
     } else {
       cell.innerHTML = '<span class="empty" aria-hidden="true">+</span>';
-      cell.setAttribute('aria-label', 'مربع ' + ar(index + 1) + ': فاضي');
+      label = 'مربع ' + ar(index + 1) + ': فاضي';
     }
+    cell.setAttribute('aria-label', label);
   }
 
   function drawAll() {
@@ -305,12 +385,45 @@ body {
     buzz(8);
   }
 
-  function clearSquare(index) {
-    if (!state.squares[index].n) return;
+  var editing = null;
+
+  function openSheet(index) {
+    editing = index;
+    var s = state.squares[index];
+    sheetTitle.textContent = s.n ? NAMES[s.n - 1].label : 'مربع فاضي';
+    sheetSub.textContent = 'مربع ' + ar(index + 1);
+    sheetNote.value = s.note || '';
+    sheetLayer.hidden = false;
+    document.body.classList.add('sheet-open');
+    buzz(12);
+    setTimeout(function () { sheetNote.focus(); }, 260);
+  }
+
+  function closeSheet() {
+    editing = null;
+    sheetLayer.hidden = true;
+    document.body.classList.remove('sheet-open');
+    if (sheetNote.blur) sheetNote.blur();
+  }
+
+  function saveNote() {
+    if (editing === null) return;
+    var text = sheetNote.value.trim();
     pushHistory();
-    state.squares[index] = { n: 0, d: '' };
+    state.squares[editing] = { n: state.squares[editing].n, d: state.squares[editing].d, note: text };
     save();
     drawAll();
+    closeSheet();
+    buzz(10);
+  }
+
+  function clearSquare() {
+    if (editing === null) return;
+    pushHistory();
+    state.squares[editing] = { n: 0, d: '', note: '' };
+    save();
+    drawAll();
+    closeSheet();
     buzz(24);
   }
 
@@ -330,7 +443,7 @@ body {
   }
 
   function resetAll() {
-    var any = state.squares.some(function (s) { return s.n > 0; });
+    var any = state.squares.some(function (s) { return s.n > 0 || s.note; });
     if (!any) return;
     pushHistory();
     state.squares = emptySquares();
@@ -348,7 +461,7 @@ body {
         longFired = false;
         timer = setTimeout(function () {
           longFired = true;
-          clearSquare(index);
+          openSheet(index);
         }, 480);
       });
       var cancel = function () { if (timer) { clearTimeout(timer); timer = null; } };
@@ -363,6 +476,20 @@ body {
       grid.appendChild(cell);
     })(i);
   }
+
+  var sheetLayer = document.getElementById('sheet');
+  var sheetTitle = document.getElementById('sheetTitle');
+  var sheetSub = document.getElementById('sheetSub');
+  var sheetNote = document.getElementById('sheetNote');
+  var sheetBackdrop = document.getElementById('sheetBackdrop');
+  var sheetSaveBtn = document.getElementById('sheetSave');
+  var sheetClearBtn = document.getElementById('sheetClear');
+  var sheetCancelBtn = document.getElementById('sheetCancel');
+
+  sheetBackdrop.addEventListener('click', closeSheet);
+  sheetCancelBtn.addEventListener('click', closeSheet);
+  sheetSaveBtn.addEventListener('click', saveNote);
+  sheetClearBtn.addEventListener('click', clearSquare);
 
   undoBtn.addEventListener('click', undo);
 
@@ -386,6 +513,8 @@ body {
   });
 
   document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && editing !== null) { closeSheet(); return; }
+    if (editing !== null) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     var map = { '1': 0, '2': 1, '3': 2, '4': 3, '5': 4, '6': 5, '7': 6, '8': 7,
                 '١': 0, '٢': 1, '٣': 2, '٤': 3, '٥': 4, '٦': 5, '٧': 6, '٨': 7 };
