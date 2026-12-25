@@ -1,7 +1,11 @@
-// tapgrid service worker: network-first for the page, cache-first for assets.
-const VERSION = 'v11';
+// tapgrid service worker.
+// The page is network-first so a returning visitor always gets the newest build,
+// the manifest is network-only so a renamed app never keeps its old name,
+// and static assets are cache-first for offline use.
+const VERSION = 'v12';
 const CACHE = 'tap-grid-' + VERSION;
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const ASSETS = ['./', './index.html', './icon-192.png', './icon-512.png'];
+const MANIFEST = 'manifest.webmanifest';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -18,7 +22,6 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.claim())
       .then(() => self.clients.matchAll({ type: 'window' }))
       .then((clients) => {
-        // A page opened with an older worker reloads itself once, so nobody stays on a stale build.
         clients.forEach((client) => {
           if (client.url.indexOf(self.registration.scope) !== 0) return;
           client.navigate(client.url).catch(() => {});
@@ -27,36 +30,51 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function isDocument(request) {
-  if (request.mode === 'navigate') return true;
+function pathOf(request) {
   try {
-    const url = new URL(request.url);
-    return url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+    return new URL(request.url).pathname;
   } catch (error) {
-    return false;
+    return '';
   }
 }
 
-function refresh(request, response) {
+function isManifest(request) {
+  return pathOf(request).endsWith('/' + MANIFEST);
+}
+
+function isDocument(request) {
+  if (request.mode === 'navigate') return true;
+  const path = pathOf(request);
+  return path.endsWith('/') || path.endsWith('/index.html');
+}
+
+function remember(request, response) {
+  if (!response || !response.ok) return;
   const copy = response.clone();
   caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
-  if (isDocument(request)) {
-    const canonical = new URL('./index.html', self.registration.scope).href;
-    const pageCopy = response.clone();
-    caches.open(CACHE).then((cache) => cache.put(canonical, pageCopy)).catch(() => {});
-  }
 }
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
 
-  if (isDocument(request)) {
-    // Network first so a returning visitor always gets the newest page.
+  if (isManifest(request)) {
     event.respondWith(
       fetch(request, { cache: 'no-store' })
         .then((response) => {
-          if (response && response.ok) refresh(request, response);
+          remember(request, response);
+          return response;
+        })
+        .catch(() => caches.match(request).then((hit) => hit || caches.match('./' + MANIFEST)))
+    );
+    return;
+  }
+
+  if (isDocument(request)) {
+    event.respondWith(
+      fetch(request, { cache: 'no-store' })
+        .then((response) => {
+          remember(request, response);
           return response;
         })
         .catch(() => caches.match(request).then((hit) => hit || caches.match('./index.html')))
@@ -66,7 +84,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(request).then((hit) => hit || fetch(request).then((response) => {
-      if (response && response.ok) refresh(request, response);
+      remember(request, response);
       return response;
     }))
   );
