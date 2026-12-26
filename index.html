@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- tapgrid build: v15 · 2026-12-26 · one wide rectangle per row · note + lock buttons on the left -->
+<!-- tapgrid build: v16 · 2026-12-26 · wide rows + side buttons · editable roles (name + color) -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1f26">
@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="أدوار شحن النت">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./manifest.webmanifest?v=15">
+<link rel="manifest" href="./manifest.webmanifest?v=16">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <title>أدوار شحن النت</title>
 <style>
@@ -118,6 +118,35 @@ body {
 .rowbtn:focus-visible { outline: 2px solid #edf3f4; outline-offset: 3px; }
 .rowbtn.lock.is-on { color: #ffd9a8; border-color: rgba(255, 217, 168, .35); background: rgba(255, 217, 168, .08); }
 
+.roles { display: flex; flex-direction: column; gap: 10px; }
+.roles-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.roles-title { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.roles-add { min-height: 40px; padding: 0 14px; font-size: 13px; }
+.roles-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 40px; padding: 0 14px 0 13px;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .05); color: var(--ink);
+  font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  transition: background-color .15s ease;
+}
+.chip:active { background: rgba(255, 255, 255, .1); }
+.chip:focus-visible { outline: 2px solid #edf3f4; outline-offset: 3px; }
+.chip-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--chip, #2f6fed); }
+.sheet-input {
+  width: 100%; box-sizing: border-box;
+  padding: 11px 12px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .04);
+  color: var(--ink); font-family: inherit; font-size: 15px; line-height: 1.6;
+}
+.sheet-input:focus { outline: none; border-color: rgba(47, 111, 237, .75); box-shadow: 0 0 0 3px rgba(47, 111, 237, .18); }
+.role-colors { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.role-color { width: 46px; height: 42px; padding: 0; border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; background: rgba(255, 255, 255, .04); cursor: pointer; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatch { width: 30px; height: 30px; padding: 0; border-radius: 9px; border: 2px solid transparent; cursor: pointer; }
+.swatch.is-on { border-color: #edf3f4; }
+
 .actions { display: flex; gap: 10px; }
 .btn {
   min-height: 48px; border-radius: 14px;
@@ -146,7 +175,7 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .name { animation: none; }
-  .cell, .btn, .rowbtn { transition: none; }
+  .cell, .btn, .rowbtn, .chip { transition: none; }
   .cell.pulse::after { animation: none; }
 }
 
@@ -218,12 +247,19 @@ body.sheet-open { overflow: hidden; }
     <span class="today" id="today"></span>
   </header>
   <main class="body">
-    <p class="hint">كل دوسة تغيّر الاسم واللون وتكتب تاريخ اليوم. القلم بيفتح الملاحظة، والقفل بيقفل المستطيل ويفتحه.</p>
+    <p class="hint">كل دوسة تغيّر الاسم واللون وتكتب تاريخ اليوم. القلم بيفتح الملاحظة، والقفل بيقفل المستطيل ويفتحه. وتحت تقدر تزود أدوار وتغيّر أسماءهم وألوانهم.</p>
     <div class="grid" id="grid" role="group" aria-label="مستطيلات الأدوار"></div>
     <div class="actions">
       <button type="button" class="btn undo" id="undo" disabled>تراجع</button>
       <button type="button" class="btn reset" id="reset">امسح الكل</button>
     </div>
+    <section class="roles" aria-label="الأدوار">
+      <div class="roles-head">
+        <h2 class="roles-title">الأدوار</h2>
+        <button type="button" class="btn roles-add" id="roleAdd">+ زود دور</button>
+      </div>
+      <div class="roles-list" id="rolesList"></div>
+    </section>
     <p class="kbd">على الكيبورد: الأرقام ١–٨ بتغيّر المستطيلات، ومسافة بترجّع آخر دوسة.</p>
     <p class="note" id="note" role="status"></p>
     <div class="sheet-layer" id="sheet" hidden>
@@ -246,16 +282,64 @@ body.sheet-open { overflow: hidden; }
         </div>
       </div>
     </div>
+    <div class="sheet-layer" id="roleSheet" hidden>
+      <button type="button" class="sheet-backdrop" id="roleBackdrop" aria-label="إغلاق"></button>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="تعديل الدور">
+        <span class="sheet-grip" aria-hidden="true"></span>
+        <div class="sheet-head">
+          <span class="sheet-title" id="roleTitle">دور جديد</span>
+          <span class="sheet-sub" id="roleSub"></span>
+        </div>
+        <label class="sheet-label" for="roleName">الاسم</label>
+        <input class="sheet-input" id="roleName" type="text" dir="rtl" maxlength="24" placeholder="اسم الدور" autocomplete="off">
+        <span class="sheet-label">اللون</span>
+        <div class="role-colors">
+          <input class="role-color" id="roleColor" type="color" value="#2f6fed" aria-label="لون الدور">
+          <div class="swatches" id="roleSwatches"></div>
+        </div>
+        <div class="sheet-actions">
+          <button type="button" class="btn sheet-save" id="roleSave">حفظ</button>
+          <button type="button" class="btn sheet-cancel" id="roleCancel">إلغاء</button>
+        </div>
+        <div class="sheet-actions sheet-secondary">
+          <button type="button" class="btn sheet-clear" id="roleDelete">مسح الدور</button>
+        </div>
+      </div>
+    </div>
     <p class="closing">مفيش حاجة بتتبعت لحد. لو المتصفح سمح بالحفظ، الحالة بتفضل على الجهاز وبترجع زي ما هي لما تفتح الصفحة تاني.</p>
   </main>
 </div>
 <script>
 (function () {
-  var NAMES = [
-    { label: 'عمر', color: '#2f6fed' },
-    { label: 'خالد', color: '#0f8f5f' },
-    { label: 'بابا', color: '#c05621' }
+  var DEFAULT_ROLES = [
+    { id: 1, label: 'عمر', color: '#2f6fed' },
+    { id: 2, label: 'خالد', color: '#0f8f5f' },
+    { id: 3, label: 'بابا', color: '#c05621' }
   ];
+  var MAX_ROLES = 10;
+  var SWATCHES = ['#2f6fed', '#0f8f5f', '#c05621', '#8b5cf6', '#d4a017', '#0e7490', '#b91c1c', '#4b5563'];
+  function cloneRoles(list) { return list.map(function (r) { return { id: r.id, label: r.label, color: r.color }; }); }
+  function cleanRoles(list) {
+    if (!Array.isArray(list) || !list.length) return cloneRoles(DEFAULT_ROLES);
+    var out = [], seen = {};
+    list.forEach(function (r) {
+      var id = Number(r && r.id);
+      if (!isFinite(id) || id < 1) return;
+      id = Math.round(id);
+      if (seen[id] || out.length >= MAX_ROLES) return;
+      var label = String((r && r.label) || '').trim().slice(0, 24);
+      if (!label) return;
+      var color = String((r && r.color) || '');
+      if (!/^#[0-9a-fA-F]{6}$/.test(color)) color = '#2f6fed';
+      seen[id] = 1;
+      out.push({ id: id, label: label, color: color });
+    });
+    return out.length ? out : cloneRoles(DEFAULT_ROLES);
+  }
+  function roleById(id) {
+    for (var i = 0; i < state.roles.length; i++) if (state.roles[i].id === id) return state.roles[i];
+    return null;
+  }
   var COUNT = 8;
   var KEY = 'tap-grid-v4';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -281,17 +365,20 @@ body.sheet-open { overflow: hidden; }
     for (var i = 0; i < COUNT; i++) out.push({ n: 0, d: '', note: '', lock: false });
     return out;
   }
-  function cleanSquares(list) {
+  function cleanSquares(list, roles) {
     if (!Array.isArray(list) || list.length !== COUNT) return emptySquares();
+    var ids = {};
+    (roles || []).forEach(function (r) { ids[r.id] = 1; });
     return list.map(function (s) {
       var n = Number(s && s.n);
-      if (!isFinite(n) || n < 0 || n > 3) n = 0;
+      if (!isFinite(n) || n < 0) n = 0;
       n = Math.round(n);
+      if (n > 0 && !ids[n]) n = 0;
       return { n: n, d: n === 0 ? '' : String((s && s.d) || ''), note: String((s && s.note) || ''), lock: !!(s && s.lock) };
     });
   }
   function defaultState() {
-    return { squares: emptySquares(), history: [], taps: { d: todayKey(), n: 0, by: [0, 0, 0] } };
+    return { roles: cloneRoles(DEFAULT_ROLES), squares: emptySquares(), history: [], taps: { d: todayKey(), n: 0, by: [0, 0, 0] } };
   }
   function load() {
     try {
@@ -299,7 +386,8 @@ body.sheet-open { overflow: hidden; }
       if (!raw) return defaultState();
       var v = JSON.parse(raw);
       var state = defaultState();
-      state.squares = cleanSquares(v && v.squares);
+      state.roles = cleanRoles(v && v.roles);
+      state.squares = cleanSquares(v && v.squares, state.roles);
       if (v && Array.isArray(v.history)) {
         state.history = v.history.slice(-HISTORY_LIMIT).map(historyEntry);
       }
@@ -329,14 +417,16 @@ body.sheet-open { overflow: hidden; }
   }
   function copySquares(list) { return list.map(function (s) { return { n: s.n, d: s.d, note: s.note || '', lock: !!s.lock }; }); }
   function pushHistory(counted) {
-    state.history.push({ s: copySquares(state.squares), tap: typeof counted === 'number' ? counted : null });
+    state.history.push({ s: copySquares(state.squares), roles: cloneRoles(state.roles), tap: typeof counted === 'number' ? counted : null });
     if (state.history.length > HISTORY_LIMIT) state.history.shift();
   }
   function historyEntry(entry) {
-    if (Array.isArray(entry)) return { s: cleanSquares(entry), tap: null };
+    var roles = (entry && !Array.isArray(entry) && Array.isArray(entry.roles)) ? cleanRoles(entry.roles) : null;
+    var useRoles = roles || state.roles;
+    if (Array.isArray(entry)) return { s: cleanSquares(entry, useRoles), roles: null, tap: null };
     var counted = entry ? entry.tap : null;
     if (typeof counted !== 'number' || counted < 0 || counted > 3) counted = null;
-    return { s: cleanSquares(entry && entry.s), tap: counted };
+    return { s: cleanSquares(entry && entry.s, useRoles), roles: roles, tap: counted };
   }
   function bumpTap(counted) {
     var t = todayKey();
@@ -368,19 +458,20 @@ body.sheet-open { overflow: hidden; }
     var s = state.squares[index];
     var note = s.note || '';
     cell.className = 'cell' + (s.n ? ' is-set' : '') + (note ? ' has-note' : '') + (s.lock ? ' is-locked' : '');
-    cell.style.backgroundColor = s.n ? NAMES[s.n - 1].color : '';
+    var role = roleById(s.n);
+    cell.style.backgroundColor = role ? role.color : '';
     cell.innerHTML = '';
     var label;
     if (s.n) {
       var name = document.createElement('span');
       name.className = 'name';
-      name.textContent = NAMES[s.n - 1].label;
+      name.textContent = role.label;
       var date = document.createElement('span');
       date.className = 'date';
       date.textContent = fmt(s.d);
       cell.appendChild(name);
       cell.appendChild(date);
-      label = 'مستطيل ' + ar(index + 1) + ': ' + NAMES[s.n - 1].label + '، ' + fmt(s.d);
+      label = 'مستطيل ' + ar(index + 1) + ': ' + role.label + '، ' + fmt(s.d);
       if (note) {
         var noteEl = document.createElement('span');
         noteEl.className = 'note-text';
@@ -450,7 +541,12 @@ body.sheet-open { overflow: hidden; }
   function tap(index) {
     if (state.squares[index].lock) { buzz(14); return; }
     var s = state.squares[index];
-    var next = s.n >= 3 ? 0 : s.n + 1;
+    var pos = -1;
+    for (var ri = 0; ri < state.roles.length; ri++) if (state.roles[ri].id === s.n) pos = ri;
+    var next;
+    if (pos === -1) next = state.roles[0].id;
+    else if (pos + 1 < state.roles.length) next = state.roles[pos + 1].id;
+    else next = 0;
     pushHistory(next);
     state.squares[index] = { n: next, d: next === 0 ? '' : todayKey(), note: s.note || '', lock: !!s.lock };
     bumpTap(next);
@@ -462,10 +558,153 @@ body.sheet-open { overflow: hidden; }
 
   var editing = null;
 
+  var rolesList = document.getElementById('rolesList');
+  var roleAddBtn = document.getElementById('roleAdd');
+  var roleLayer = document.getElementById('roleSheet');
+  var roleBackdrop = document.getElementById('roleBackdrop');
+  var roleTitleEl = document.getElementById('roleTitle');
+  var roleSubEl = document.getElementById('roleSub');
+  var roleNameEl = document.getElementById('roleName');
+  var roleColorEl = document.getElementById('roleColor');
+  var roleSwatchesEl = document.getElementById('roleSwatches');
+  var roleSaveBtn = document.getElementById('roleSave');
+  var roleCancelBtn = document.getElementById('roleCancel');
+  var roleDeleteBtn = document.getElementById('roleDelete');
+  var roleEditing = null;
+  var roleOpen = false;
+  var roleArmed = false, roleArmTimer = null;
+
+  function drawRoles() {
+    rolesList.innerHTML = '';
+    state.roles.forEach(function (role) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip';
+      chip.style.setProperty('--chip', role.color);
+      chip.setAttribute('aria-label', 'تعديل الدور ' + role.label);
+      var dot = document.createElement('span');
+      dot.className = 'chip-dot';
+      var nameSpan = document.createElement('span');
+      nameSpan.textContent = role.label;
+      chip.appendChild(dot);
+      chip.appendChild(nameSpan);
+      chip.addEventListener('click', function () { openRoleSheet(role.id); });
+      rolesList.appendChild(chip);
+    });
+    roleAddBtn.disabled = state.roles.length >= MAX_ROLES;
+  }
+
+  function markSwatch() {
+    var val = String(roleColorEl.value || '').toLowerCase();
+    Array.prototype.forEach.call(roleSwatchesEl.children, function (btn) {
+      btn.classList.toggle('is-on', String(btn.getAttribute('data-color')).toLowerCase() === val);
+    });
+  }
+
+  function buildSwatches() {
+    roleSwatchesEl.innerHTML = '';
+    SWATCHES.forEach(function (color) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swatch';
+      btn.style.backgroundColor = color;
+      btn.setAttribute('data-color', color);
+      btn.setAttribute('aria-label', 'لون ' + color);
+      btn.addEventListener('click', function () { roleColorEl.value = color; markSwatch(); });
+      roleSwatchesEl.appendChild(btn);
+    });
+  }
+
+  function resetRoleArm() {
+    roleArmed = false;
+    clearTimeout(roleArmTimer);
+    roleDeleteBtn.textContent = 'مسح الدور';
+  }
+
+  function openRoleSheet(id) {
+    roleEditing = id;
+    var role = roleById(id);
+    roleTitleEl.textContent = role ? 'تعديل الدور' : 'دور جديد';
+    roleSubEl.textContent = role ? 'دور ' + ar(state.roles.indexOf(role) + 1) : '';
+    roleNameEl.value = role ? role.label : '';
+    var used = {};
+    state.roles.forEach(function (r) { used[String(r.color).toLowerCase()] = 1; });
+    var pick = SWATCHES[0];
+    for (var i = 0; i < SWATCHES.length; i++) {
+      if (!used[String(SWATCHES[i]).toLowerCase()]) { pick = SWATCHES[i]; break; }
+    }
+    roleColorEl.value = role ? role.color : pick;
+    markSwatch();
+    roleDeleteBtn.hidden = !role;
+    roleDeleteBtn.disabled = !!role && state.roles.length <= 1;
+    resetRoleArm();
+    roleLayer.hidden = false;
+    roleOpen = true;
+    document.body.classList.add('sheet-open');
+    setTimeout(function () { roleNameEl.focus(); }, 260);
+  }
+
+  function closeRoleSheet() {
+    roleOpen = false;
+    roleEditing = null;
+    roleLayer.hidden = true;
+    document.body.classList.remove('sheet-open');
+    resetRoleArm();
+    if (roleNameEl.blur) roleNameEl.blur();
+  }
+
+  function saveRole() {
+    var label = roleNameEl.value.trim().slice(0, 24);
+    if (!label) { roleNameEl.focus(); return; }
+    var color = roleColorEl.value;
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) color = '#2f6fed';
+    pushHistory();
+    if (roleEditing === null) {
+      var maxId = 0;
+      state.roles.forEach(function (r) { if (r.id > maxId) maxId = r.id; });
+      state.roles.push({ id: maxId + 1, label: label, color: color });
+    } else {
+      var role = roleById(roleEditing);
+      if (!role) { closeRoleSheet(); return; }
+      role.label = label;
+      role.color = color;
+    }
+    save();
+    drawAll();
+    drawRoles();
+    closeRoleSheet();
+    buzz(10);
+  }
+
+  function deleteRole() {
+    if (roleEditing === null) return;
+    if (state.roles.length <= 1) return;
+    if (!roleArmed) {
+      roleArmed = true;
+      roleDeleteBtn.textContent = 'متأكد؟ امسح الدور';
+      clearTimeout(roleArmTimer);
+      roleArmTimer = setTimeout(resetRoleArm, 4000);
+      return;
+    }
+    var id = roleEditing;
+    pushHistory();
+    state.roles = state.roles.filter(function (r) { return r.id !== id; });
+    state.squares = state.squares.map(function (sq) {
+      if (sq.n !== id) return sq;
+      return { n: 0, d: '', note: sq.note || '', lock: !!sq.lock };
+    });
+    save();
+    drawAll();
+    drawRoles();
+    closeRoleSheet();
+    buzz(24);
+  }
+
   function openSheet(index) {
     editing = index;
     var s = state.squares[index];
-    sheetTitle.textContent = s.n ? NAMES[s.n - 1].label : 'مستطيل فاضي';
+    var role = roleById(s.n);
+    sheetTitle.textContent = role ? role.label : 'مستطيل فاضي';
     sheetSub.textContent = 'مستطيل ' + ar(index + 1);
     sheetNote.value = s.note || '';
     sheetNote.disabled = !!s.lock;
@@ -522,6 +761,7 @@ body.sheet-open { overflow: hidden; }
   function undo() {
     if (!state.history.length) return;
     var entry = historyEntry(state.history.pop());
+    if (entry.roles) { state.roles = entry.roles; drawRoles(); }
     state.squares = entry.s;
     if (entry.tap !== null) {
       if (state.taps.n > 0) state.taps.n--;
@@ -627,9 +867,20 @@ body.sheet-open { overflow: hidden; }
     resetAll();
   });
 
+  roleAddBtn.addEventListener('click', function () { if (state.roles.length < MAX_ROLES) openRoleSheet(null); });
+  roleBackdrop.addEventListener('click', closeRoleSheet);
+  roleCancelBtn.addEventListener('click', closeRoleSheet);
+  roleSaveBtn.addEventListener('click', saveRole);
+  roleDeleteBtn.addEventListener('click', deleteRole);
+  roleColorEl.addEventListener('input', markSwatch);
+  roleNameEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveRole(); } });
+
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && editing !== null) { closeSheet(); return; }
-    if (editing !== null) return;
+    if (event.key === 'Escape') {
+      if (editing !== null) { closeSheet(); return; }
+      if (roleOpen) { closeRoleSheet(); return; }
+    }
+    if (editing !== null || roleOpen) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     var map = { '1': 0, '2': 1, '3': 2, '4': 3, '5': 4, '6': 5, '7': 6, '8': 7,
                 '١': 0, '٢': 1, '٣': 2, '٤': 3, '٥': 4, '٦': 5, '٧': 6, '٨': 7 };
@@ -653,7 +904,9 @@ body.sheet-open { overflow: hidden; }
   });
 
   todayEl.textContent = fmt(todayKey());
+  buildSwatches();
   drawAll();
+  drawRoles();
   drawNote();
 })();
 </script>
