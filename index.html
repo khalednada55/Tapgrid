@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- tapgrid build: v14 · 2026-12-26 · lock per square · note kept on tap -->
+<!-- tapgrid build: v15 · 2026-12-26 · one wide rectangle per row · note + lock buttons on the left -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1f26">
@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="أدوار شحن النت">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./manifest.webmanifest?v=14">
+<link rel="manifest" href="./manifest.webmanifest?v=15">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <title>أدوار شحن النت</title>
 <style>
@@ -66,12 +66,15 @@ body {
 
 
 
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; --grid-gap: 12px; container-type: inline-size; }
+.row { display: flex; align-items: center; gap: 8px; }
+.side { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
 .cell {
   position: relative; overflow: hidden;
-  aspect-ratio: 1 / 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  padding: 8px;
+  flex: 1 1 auto; min-width: 0;
+  aspect-ratio: 4.1 / 1;
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px;
+  padding: 8px 14px;
   border: 1px solid var(--line);
   border-radius: 22px;
   background: var(--fill);
@@ -80,6 +83,9 @@ body {
   cursor: pointer;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   transition: background-color .13s ease, border-color .13s ease, transform .08s ease;
+}
+@supports (height: 1cqw) {
+  .cell { aspect-ratio: auto; height: calc((100cqw - var(--grid-gap)) / 4); }
 }
 .cell:active { transform: scale(.965); }
 .cell:focus-visible { outline: 2px solid #edf3f4; outline-offset: 3px; }
@@ -91,10 +97,26 @@ body {
 }
 .cell.pulse::after { animation: ripple .38s ease-out; }
 @keyframes ripple { 0% { opacity: .5; transform: scale(.35); } 100% { opacity: 0; transform: scale(1.05); } }
-.name { font-size: clamp(21px, 6.6vw, 28px); font-weight: 700; line-height: 1.2; color: #fff; animation: nameIn .12s ease-out both; }
-.date { font-size: 12px; line-height: 1.3; color: rgba(255, 255, 255, .8); font-variant-numeric: tabular-nums; }
+.name { font-size: clamp(20px, 5.6vw, 25px); font-weight: 700; line-height: 1.2; color: #fff; animation: nameIn .12s ease-out both; }
+.date { font-size: 12px; line-height: 1.3; color: rgba(255, 255, 255, .8); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .empty { font-size: 18px; line-height: 1; color: rgba(255, 255, 255, .14); }
 @keyframes nameIn { from { opacity: .55; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+
+.rowbtn {
+  flex: 0 0 auto;
+  width: 40px; height: 40px;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .05);
+  color: #dfe9eb;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.rowbtn:active { background: rgba(255, 255, 255, .12); }
+.rowbtn:focus-visible { outline: 2px solid #edf3f4; outline-offset: 3px; }
+.rowbtn.lock.is-on { color: #ffd9a8; border-color: rgba(255, 217, 168, .35); background: rgba(255, 217, 168, .08); }
 
 .actions { display: flex; gap: 10px; }
 .btn {
@@ -116,7 +138,7 @@ body {
 .kbd { display: none; margin: 0; font-size: 12px; line-height: 1.7; color: var(--ink-3); }
 
 @media (min-width: 520px) {
-  .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .grid { gap: 14px; --grid-gap: 14px; }
   .topbar { padding: 16px 24px 12px; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-color: rgba(255, 255, 255, .05); }
   .body { padding: 20px 24px 32px; gap: 18px; }
   .topbar h1 { font-size: 18px; }
@@ -124,17 +146,17 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .name { animation: none; }
-  .cell, .btn { transition: none; }
+  .cell, .btn, .rowbtn { transition: none; }
   .cell.pulse::after { animation: none; }
 }
 
 .note-text {
   font-size: 10.5px; line-height: 1.35; color: rgba(255, 255, 255, .82);
-  text-align: center; padding: 0 8px; margin-top: 1px; max-width: 100%;
+  text-align: start; padding: 0 2px; margin-top: 0; max-width: 40%; flex: 0 1 auto; min-width: 0;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden; word-break: break-word; overflow-wrap: anywhere;
 }
-.note-text.solo { font-size: 12px; line-height: 1.5; color: rgba(226, 240, 242, .82); -webkit-line-clamp: 3; }
+.note-text.solo { font-size: 12px; line-height: 1.5; color: rgba(226, 240, 242, .82); -webkit-line-clamp: 2; max-width: 100%; flex: 1 1 auto; text-align: center; }
 body.sheet-open { overflow: hidden; }
 
 .sheet-layer { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
@@ -196,17 +218,17 @@ body.sheet-open { overflow: hidden; }
     <span class="today" id="today"></span>
   </header>
   <main class="body">
-    <p class="hint">كل دوسة تغيّر الاسم واللون وتكتب تاريخ اليوم، والدوسة المطوّلة تفتح ملاحظة.</p>
-    <div class="grid" id="grid" role="group" aria-label="مربعات الأدوار"></div>
+    <p class="hint">كل دوسة تغيّر الاسم واللون وتكتب تاريخ اليوم. القلم بيفتح الملاحظة، والقفل بيقفل المستطيل ويفتحه.</p>
+    <div class="grid" id="grid" role="group" aria-label="مستطيلات الأدوار"></div>
     <div class="actions">
       <button type="button" class="btn undo" id="undo" disabled>تراجع</button>
       <button type="button" class="btn reset" id="reset">امسح الكل</button>
     </div>
-    <p class="kbd">على الكيبورد: الأرقام ١–٨ بتغيّر المربعات، ومسافة بترجّع آخر دوسة.</p>
+    <p class="kbd">على الكيبورد: الأرقام ١–٨ بتغيّر المستطيلات، ومسافة بترجّع آخر دوسة.</p>
     <p class="note" id="note" role="status"></p>
     <div class="sheet-layer" id="sheet" hidden>
       <button type="button" class="sheet-backdrop" id="sheetBackdrop" aria-label="إغلاق"></button>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label="ملاحظة المربع">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="ملاحظة المستطيل">
         <span class="sheet-grip" aria-hidden="true"></span>
         <div class="sheet-head">
           <span class="sheet-title" id="sheetTitle"></span>
@@ -219,8 +241,8 @@ body.sheet-open { overflow: hidden; }
           <button type="button" class="btn sheet-cancel" id="sheetCancel">إلغاء</button>
         </div>
         <div class="sheet-actions sheet-secondary">
-          <button type="button" class="btn sheet-lock" id="sheetLock">قفل المربع</button>
-          <button type="button" class="btn sheet-clear" id="sheetClear">مسح المربع</button>
+          <button type="button" class="btn sheet-lock" id="sheetLock">قفل المستطيل</button>
+          <button type="button" class="btn sheet-clear" id="sheetClear">مسح المستطيل</button>
         </div>
       </div>
     </div>
@@ -358,7 +380,7 @@ body.sheet-open { overflow: hidden; }
       date.textContent = fmt(s.d);
       cell.appendChild(name);
       cell.appendChild(date);
-      label = 'مربع ' + ar(index + 1) + ': ' + NAMES[s.n - 1].label + '، ' + fmt(s.d);
+      label = 'مستطيل ' + ar(index + 1) + ': ' + NAMES[s.n - 1].label + '، ' + fmt(s.d);
       if (note) {
         var noteEl = document.createElement('span');
         noteEl.className = 'note-text';
@@ -371,10 +393,10 @@ body.sheet-open { overflow: hidden; }
       solo.className = 'note-text solo';
       solo.textContent = note;
       cell.appendChild(solo);
-      label = 'مربع ' + ar(index + 1) + ': فاضي، ملاحظة: ' + note;
+      label = 'مستطيل ' + ar(index + 1) + ': فاضي، ملاحظة: ' + note;
     } else {
       cell.innerHTML = '<span class="empty" aria-hidden="true">+</span>';
-      label = 'مربع ' + ar(index + 1) + ': فاضي';
+      label = 'مستطيل ' + ar(index + 1) + ': فاضي';
     }
     if (s.lock) {
       var lockEl = document.createElement('span');
@@ -388,8 +410,35 @@ body.sheet-open { overflow: hidden; }
   }
 
   function drawAll() {
-    for (var i = 0; i < COUNT; i++) drawCell(grid.children[i], i);
+    for (var i = 0; i < COUNT; i++) { drawCell(cells[i], i); drawSide(i); }
     undoBtn.disabled = state.history.length === 0;
+  }
+
+  var EDIT_ICON = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.6 3.6a2.1 2.1 0 0 1 3 3L7.2 19.1 3 20l.9-4.2z"/></svg>';
+  var LOCK_ICON = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>';
+  var UNLOCK_ICON = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 7.4-2"/></svg>';
+
+  function drawSide(index) {
+    var s = state.squares[index];
+    var n = ar(index + 1);
+    var editBtn = editBtns[index], lockBtn = lockBtns[index];
+    editBtn.innerHTML = EDIT_ICON;
+    editBtn.title = 'ملاحظة';
+    editBtn.setAttribute('aria-label', 'تعديل المستطيل ' + n + ' وإضافة ملاحظة');
+    lockBtn.innerHTML = s.lock ? LOCK_ICON : UNLOCK_ICON;
+    lockBtn.title = s.lock ? 'فك القفل' : 'قفل';
+    lockBtn.classList.toggle('is-on', !!s.lock);
+    lockBtn.setAttribute('aria-pressed', s.lock ? 'true' : 'false');
+    lockBtn.setAttribute('aria-label', (s.lock ? 'فك قفل المستطيل ' : 'قفل المستطيل ') + n);
+  }
+
+  function toggleLockAt(index) {
+    var s = state.squares[index];
+    pushHistory();
+    state.squares[index] = { n: s.n, d: s.d, note: s.note || '', lock: !s.lock };
+    save();
+    drawAll();
+    buzz(16);
   }
 
   function pulse(cell) {
@@ -407,7 +456,7 @@ body.sheet-open { overflow: hidden; }
     bumpTap(next);
     save();
     drawAll();
-    pulse(grid.children[index]);
+    pulse(cells[index]);
     buzz(8);
   }
 
@@ -416,14 +465,14 @@ body.sheet-open { overflow: hidden; }
   function openSheet(index) {
     editing = index;
     var s = state.squares[index];
-    sheetTitle.textContent = s.n ? NAMES[s.n - 1].label : 'مربع فاضي';
-    sheetSub.textContent = 'مربع ' + ar(index + 1);
+    sheetTitle.textContent = s.n ? NAMES[s.n - 1].label : 'مستطيل فاضي';
+    sheetSub.textContent = 'مستطيل ' + ar(index + 1);
     sheetNote.value = s.note || '';
     sheetNote.disabled = !!s.lock;
-    sheetNote.placeholder = s.lock ? 'المربع مقفول' : 'اكتب حاجة عن المربع ده…';
+    sheetNote.placeholder = s.lock ? 'المستطيل مقفول' : 'اكتب حاجة عن المستطيل ده…';
     sheetSaveBtn.disabled = !!s.lock;
     sheetClearBtn.disabled = !!s.lock;
-    sheetLockBtn.textContent = s.lock ? 'فك القفل' : 'قفل المربع';
+    sheetLockBtn.textContent = s.lock ? 'فك القفل' : 'قفل المستطيل';
     sheetLockBtn.classList.toggle('is-on', !!s.lock);
     sheetLayer.hidden = false;
     document.body.classList.add('sheet-open');
@@ -495,10 +544,24 @@ body.sheet-open { overflow: hidden; }
     buzz(16);
   }
 
+  var cells = [], editBtns = [], lockBtns = [];
+
   for (var i = 0; i < COUNT; i++) {
     (function (index) {
+      var row = document.createElement('div');
+      row.className = 'row';
       var cell = document.createElement('button');
       cell.type = 'button';
+      var side = document.createElement('div');
+      side.className = 'side';
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'rowbtn edit';
+      var lockBtn = document.createElement('button');
+      lockBtn.type = 'button';
+      lockBtn.className = 'rowbtn lock';
+      editBtn.addEventListener('click', function () { openSheet(index); });
+      lockBtn.addEventListener('click', function () { toggleLockAt(index); });
       var timer = null, longFired = false;
       cell.addEventListener('pointerdown', function () {
         longFired = false;
@@ -516,7 +579,14 @@ body.sheet-open { overflow: hidden; }
         if (longFired) { longFired = false; return; }
         tap(index);
       });
-      grid.appendChild(cell);
+      side.appendChild(editBtn);
+      side.appendChild(lockBtn);
+      row.appendChild(cell);
+      row.appendChild(side);
+      grid.appendChild(row);
+      cells[index] = cell;
+      editBtns[index] = editBtn;
+      lockBtns[index] = lockBtn;
     })(i);
   }
 
