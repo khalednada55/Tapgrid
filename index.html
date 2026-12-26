@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- tapgrid build: v18 · 2026-12-26 · 8px gap back between rectangle and side buttons · editable roles -->
+<!-- tapgrid build: v19 · 2026-12-26 · note cells stack: name line on top, note under it · editable roles -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1f26">
@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="أدوار شحن النت">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./manifest.webmanifest?v=18">
+<link rel="manifest" href="./manifest.webmanifest?v=19">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <title>أدوار شحن النت</title>
 <style>
@@ -179,6 +179,10 @@ body {
   .cell.pulse::after { animation: none; }
 }
 
+.cell-head { display: inline-flex; align-items: baseline; justify-content: center; gap: 8px; min-width: 0; }
+.cell.has-note { flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 7px 12px; }
+.cell.has-note .note-text { max-width: 100%; text-align: center; -webkit-line-clamp: 2; }
+.cell.has-note .name { line-height: 1.15; }
 .note-text {
   font-size: 10.5px; line-height: 1.35; color: rgba(255, 255, 255, .82);
   text-align: start; padding: 0 2px; margin-top: 0; max-width: 40%; flex: 0 1 auto; min-width: 0;
@@ -469,8 +473,11 @@ body.sheet-open { overflow: hidden; }
       var date = document.createElement('span');
       date.className = 'date';
       date.textContent = fmt(s.d);
-      cell.appendChild(name);
-      cell.appendChild(date);
+      var head = document.createElement('span');
+      head.className = 'cell-head';
+      head.appendChild(name);
+      head.appendChild(date);
+      cell.appendChild(head);
       label = 'مستطيل ' + ar(index + 1) + ': ' + role.label + '، ' + fmt(s.d);
       if (note) {
         var noteEl = document.createElement('span');
