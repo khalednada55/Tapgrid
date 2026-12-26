@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- tapgrid build: v20 · 2026-12-26 · always-fresh: network-first page + build check on open · editable roles -->
+<!-- tapgrid build: v21 · 2026-12-26 · fix: old saved data (with history) loads again · editable roles -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1f26">
@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="أدوار شحن النت">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./manifest.webmanifest?v=20">
+<link rel="manifest" href="./manifest.webmanifest?v=21">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <title>أدوار شحن النت</title>
 <style>
@@ -370,31 +370,39 @@ body.sheet-open { overflow: hidden; }
     return out;
   }
   function cleanSquares(list, roles) {
-    if (!Array.isArray(list) || list.length !== COUNT) return emptySquares();
+    if (!Array.isArray(list) || !list.length) return emptySquares();
     var ids = {};
     (roles || []).forEach(function (r) { ids[r.id] = 1; });
-    return list.map(function (s) {
-      var n = Number(s && s.n);
+    var out = emptySquares();
+    for (var i = 0; i < COUNT && i < list.length; i++) {
+      var s = list[i] || {};
+      var n = Number(s.n);
       if (!isFinite(n) || n < 0) n = 0;
       n = Math.round(n);
       if (n > 0 && !ids[n]) n = 0;
-      return { n: n, d: n === 0 ? '' : String((s && s.d) || ''), note: String((s && s.note) || ''), lock: !!(s && s.lock) };
-    });
+      out[i] = { n: n, d: n === 0 ? '' : String(s.d || ''), note: String(s.note || ''), lock: !!s.lock };
+    }
+    return out;
   }
   function defaultState() {
     return { roles: cloneRoles(DEFAULT_ROLES), squares: emptySquares(), history: [], taps: { d: todayKey(), n: 0, by: [0, 0, 0] } };
   }
   function load() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(KEY); }
+    catch (e) { storageOK = false; return defaultState(); }
+    if (!raw) return defaultState();
+    var v = null;
+    try { v = JSON.parse(raw); } catch (e) { return defaultState(); }
+    var state = defaultState();
+    try { state.roles = cleanRoles(v && v.roles); } catch (e) { state.roles = cloneRoles(DEFAULT_ROLES); }
+    try { state.squares = cleanSquares(v && v.squares, state.roles); } catch (e) { state.squares = emptySquares(); }
     try {
-      var raw = window.localStorage.getItem(KEY);
-      if (!raw) return defaultState();
-      var v = JSON.parse(raw);
-      var state = defaultState();
-      state.roles = cleanRoles(v && v.roles);
-      state.squares = cleanSquares(v && v.squares, state.roles);
       if (v && Array.isArray(v.history)) {
-        state.history = v.history.slice(-HISTORY_LIMIT).map(historyEntry);
+        state.history = v.history.slice(-HISTORY_LIMIT).map(function (entry) { return historyEntry(entry, state.roles); });
       }
+    } catch (e) { state.history = []; }
+    try {
       if (v && v.taps && v.taps.d === todayKey()) {
         var n = Number(v.taps.n);
         var by = [0, 0, 0];
@@ -408,11 +416,8 @@ body.sheet-open { overflow: hidden; }
         }
         state.taps = { d: todayKey(), n: isFinite(n) && n > 0 ? Math.round(n) : 0, by: by };
       }
-      return state;
-    } catch (e) {
-      storageOK = false;
-      return defaultState();
-    }
+    } catch (e) {}
+    return state;
   }
   function save() {
     if (!storageOK) { drawNote(); return; }
@@ -424,13 +429,13 @@ body.sheet-open { overflow: hidden; }
     state.history.push({ s: copySquares(state.squares), roles: cloneRoles(state.roles), tap: typeof counted === 'number' ? counted : null });
     if (state.history.length > HISTORY_LIMIT) state.history.shift();
   }
-  function historyEntry(entry) {
-    var roles = (entry && !Array.isArray(entry) && Array.isArray(entry.roles)) ? cleanRoles(entry.roles) : null;
-    var useRoles = roles || state.roles;
+  function historyEntry(entry, roles) {
+    var saved = (entry && !Array.isArray(entry) && Array.isArray(entry.roles)) ? cleanRoles(entry.roles) : null;
+    var useRoles = saved || roles || cloneRoles(DEFAULT_ROLES);
     if (Array.isArray(entry)) return { s: cleanSquares(entry, useRoles), roles: null, tap: null };
     var counted = entry ? entry.tap : null;
     if (typeof counted !== 'number' || counted < 0 || counted > 3) counted = null;
-    return { s: cleanSquares(entry && entry.s, useRoles), roles: roles, tap: counted };
+    return { s: cleanSquares(entry && entry.s, useRoles), roles: saved, tap: counted };
   }
   function bumpTap(counted) {
     var t = todayKey();
@@ -767,7 +772,7 @@ body.sheet-open { overflow: hidden; }
 
   function undo() {
     if (!state.history.length) return;
-    var entry = historyEntry(state.history.pop());
+    var entry = historyEntry(state.history.pop(), state.roles);
     if (entry.roles) { state.roles = entry.roles; drawRoles(); }
     state.squares = entry.s;
     if (entry.tap !== null) {
@@ -920,7 +925,7 @@ body.sheet-open { overflow: hidden; }
 
 <script>
 (function () {
-  var BUILD = 20;
+  var BUILD = 21;
   var GUARD = 'tap-grid-fresh-guard';
   var swReady = 'serviceWorker' in navigator &&
     (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
