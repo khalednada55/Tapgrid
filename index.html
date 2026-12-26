@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- tapgrid build: v19 · 2026-12-26 · note cells stack: name line on top, note under it · editable roles -->
+<!-- tapgrid build: v20 · 2026-12-26 · always-fresh: network-first page + build check on open · editable roles -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1f26">
@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="أدوار شحن النت">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./manifest.webmanifest?v=19">
+<link rel="manifest" href="./manifest.webmanifest?v=20">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <title>أدوار شحن النت</title>
 <style>
@@ -920,18 +920,57 @@ body.sheet-open { overflow: hidden; }
 
 <script>
 (function () {
-  if (!('serviceWorker' in navigator)) return;
-  if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
+  var BUILD = 20;
+  var GUARD = 'tap-grid-fresh-guard';
+  var swReady = 'serviceWorker' in navigator &&
+    (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
   var reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', function () {
-    if (reloaded) return;
-    reloaded = true;
-    location.reload();
-  });
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+
+  function guarded(version) {
+    try { return Number(sessionStorage.getItem(GUARD) || 0) === version; } catch (e) { return false; }
+  }
+  function setGuard(version) {
+    try { sessionStorage.setItem(GUARD, String(version)); } catch (e) {}
+  }
+
+  // Ask the server whether a newer build is published. The answer is read with
+  // no-store, so a cached page or a cached service-worker copy cannot hide it.
+  function checkFreshBuild() {
+    if (document.hidden || typeof fetch !== 'function') return;
+    fetch('./index.html?fresh=' + Date.now(), { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.text() : ''; })
+      .then(function (text) {
+        var found = /tapgrid build: v(\d+)/.exec(text || '');
+        if (!found) return;
+        var remote = Number(found[1]);
+        if (!(remote > BUILD) || guarded(remote)) return;
+        setGuard(remote);
+        location.reload();
+      })
+      .catch(function () {});
+  }
+
+  if (swReady) {
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (reloaded) return;
+      reloaded = true;
+      location.reload();
+    });
+  }
+
+  function boot() {
+    checkFreshBuild();
+    if (!swReady) return;
+    navigator.serviceWorker.register('./sw.js?v=' + BUILD, { updateViaCache: 'none' })
       .then(function (reg) { return reg.update(); })
       .catch(function () {});
+  }
+
+  if (document.readyState === 'complete') setTimeout(boot, 0);
+  else window.addEventListener('load', boot);
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkFreshBuild();
   });
 })();
 </script>
