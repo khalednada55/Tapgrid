@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- tapgrid build: v12 · 2026-12-25 · rename: أدوار شحن النت · fresh manifest -->
+<!-- tapgrid build: v13 · 2026-12-26 · lock per square -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1f26">
@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="أدوار شحن النت">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./manifest.webmanifest?v=12">
+<link rel="manifest" href="./manifest.webmanifest?v=13">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <title>أدوار شحن النت</title>
 <style>
@@ -174,6 +174,19 @@ body.sheet-open { overflow: hidden; }
 .sheet-cancel { flex: .9; color: #b9cbd0; }
 @keyframes sheetFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+.cell.is-locked { cursor: default; }
+.lock-badge {
+  position: absolute; top: 8px; inset-inline-start: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 8px;
+  background: rgba(0, 0, 0, .28); color: rgba(255, 255, 255, .9);
+  pointer-events: none;
+}
+.btn:disabled { opacity: .45; cursor: default; }
+.sheet-lock { flex: 1; color: #cfe0e4; }
+.sheet-lock.is-on { color: #ffd9a8; border-color: rgba(255, 217, 168, .35); background: rgba(255, 217, 168, .08); }
+.sheet-note:disabled { color: rgba(237, 243, 244, .55); background: rgba(255, 255, 255, .02); }
 </style>
 </head>
 <body>
@@ -203,8 +216,11 @@ body.sheet-open { overflow: hidden; }
         <textarea class="sheet-note" id="sheetNote" rows="4" dir="rtl" placeholder="اكتب حاجة عن المربع ده…"></textarea>
         <div class="sheet-actions">
           <button type="button" class="btn sheet-save" id="sheetSave">حفظ</button>
-          <button type="button" class="btn sheet-clear" id="sheetClear">مسح المربع</button>
           <button type="button" class="btn sheet-cancel" id="sheetCancel">إلغاء</button>
+        </div>
+        <div class="sheet-actions sheet-secondary">
+          <button type="button" class="btn sheet-lock" id="sheetLock">قفل المربع</button>
+          <button type="button" class="btn sheet-clear" id="sheetClear">مسح المربع</button>
         </div>
       </div>
     </div>
@@ -240,7 +256,7 @@ body.sheet-open { overflow: hidden; }
   }
   function emptySquares() {
     var out = [];
-    for (var i = 0; i < COUNT; i++) out.push({ n: 0, d: '', note: '' });
+    for (var i = 0; i < COUNT; i++) out.push({ n: 0, d: '', note: '', lock: false });
     return out;
   }
   function cleanSquares(list) {
@@ -249,7 +265,7 @@ body.sheet-open { overflow: hidden; }
       var n = Number(s && s.n);
       if (!isFinite(n) || n < 0 || n > 3) n = 0;
       n = Math.round(n);
-      return { n: n, d: n === 0 ? '' : String((s && s.d) || ''), note: String((s && s.note) || '') };
+      return { n: n, d: n === 0 ? '' : String((s && s.d) || ''), note: String((s && s.note) || ''), lock: !!(s && s.lock) };
     });
   }
   function defaultState() {
@@ -289,7 +305,7 @@ body.sheet-open { overflow: hidden; }
     try { window.localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { storageOK = false; drawNote(); }
   }
-  function copySquares(list) { return list.map(function (s) { return { n: s.n, d: s.d, note: s.note || '' }; }); }
+  function copySquares(list) { return list.map(function (s) { return { n: s.n, d: s.d, note: s.note || '', lock: !!s.lock }; }); }
   function pushHistory(counted) {
     state.history.push({ s: copySquares(state.squares), tap: typeof counted === 'number' ? counted : null });
     if (state.history.length > HISTORY_LIMIT) state.history.shift();
@@ -329,7 +345,7 @@ body.sheet-open { overflow: hidden; }
   function drawCell(cell, index) {
     var s = state.squares[index];
     var note = s.note || '';
-    cell.className = 'cell' + (s.n ? ' is-set' : '') + (note ? ' has-note' : '');
+    cell.className = 'cell' + (s.n ? ' is-set' : '') + (note ? ' has-note' : '') + (s.lock ? ' is-locked' : '');
     cell.style.backgroundColor = s.n ? NAMES[s.n - 1].color : '';
     cell.innerHTML = '';
     var label;
@@ -360,6 +376,14 @@ body.sheet-open { overflow: hidden; }
       cell.innerHTML = '<span class="empty" aria-hidden="true">+</span>';
       label = 'مربع ' + ar(index + 1) + ': فاضي';
     }
+    if (s.lock) {
+      var lockEl = document.createElement('span');
+      lockEl.className = 'lock-badge';
+      lockEl.setAttribute('aria-hidden', 'true');
+      lockEl.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>';
+      cell.appendChild(lockEl);
+      label += '، مقفول';
+    }
     cell.setAttribute('aria-label', label);
   }
 
@@ -375,6 +399,7 @@ body.sheet-open { overflow: hidden; }
   }
 
   function tap(index) {
+    if (state.squares[index].lock) { buzz(14); return; }
     var s = state.squares[index];
     var next = s.n >= 3 ? 0 : s.n + 1;
     pushHistory(next);
@@ -394,6 +419,12 @@ body.sheet-open { overflow: hidden; }
     sheetTitle.textContent = s.n ? NAMES[s.n - 1].label : 'مربع فاضي';
     sheetSub.textContent = 'مربع ' + ar(index + 1);
     sheetNote.value = s.note || '';
+    sheetNote.disabled = !!s.lock;
+    sheetNote.placeholder = s.lock ? 'المربع مقفول' : 'اكتب حاجة عن المربع ده…';
+    sheetSaveBtn.disabled = !!s.lock;
+    sheetClearBtn.disabled = !!s.lock;
+    sheetLockBtn.textContent = s.lock ? 'فك القفل' : 'قفل المربع';
+    sheetLockBtn.classList.toggle('is-on', !!s.lock);
     sheetLayer.hidden = false;
     document.body.classList.add('sheet-open');
     buzz(12);
@@ -407,8 +438,19 @@ body.sheet-open { overflow: hidden; }
     if (sheetNote.blur) sheetNote.blur();
   }
 
-  function saveNote() {
+  function toggleLock() {
     if (editing === null) return;
+    pushHistory();
+    var s = state.squares[editing];
+    state.squares[editing] = { n: s.n, d: s.d, note: s.note || '', lock: !s.lock };
+    save();
+    drawAll();
+    closeSheet();
+    buzz(16);
+  }
+
+  function saveNote() {
+    if (editing === null || state.squares[editing].lock) return;
     var text = sheetNote.value.trim();
     pushHistory();
     state.squares[editing] = { n: state.squares[editing].n, d: state.squares[editing].d, note: text };
@@ -419,7 +461,7 @@ body.sheet-open { overflow: hidden; }
   }
 
   function clearSquare() {
-    if (editing === null) return;
+    if (editing === null || state.squares[editing].lock) return;
     pushHistory();
     state.squares[editing] = { n: 0, d: '', note: '' };
     save();
@@ -484,12 +526,14 @@ body.sheet-open { overflow: hidden; }
   var sheetNote = document.getElementById('sheetNote');
   var sheetBackdrop = document.getElementById('sheetBackdrop');
   var sheetSaveBtn = document.getElementById('sheetSave');
+  var sheetLockBtn = document.getElementById('sheetLock');
   var sheetClearBtn = document.getElementById('sheetClear');
   var sheetCancelBtn = document.getElementById('sheetCancel');
 
   sheetBackdrop.addEventListener('click', closeSheet);
   sheetCancelBtn.addEventListener('click', closeSheet);
   sheetSaveBtn.addEventListener('click', saveNote);
+  sheetLockBtn.addEventListener('click', toggleLock);
   sheetClearBtn.addEventListener('click', clearSquare);
 
   undoBtn.addEventListener('click', undo);
