@@ -2,7 +2,7 @@
 // The page is network-first so a returning visitor always gets the newest build,
 // the manifest is network-only so a renamed app never keeps its old name,
 // and static assets are cache-first for offline use.
-const VERSION = 'v17';
+const VERSION = 'v18';
 const CACHE = 'tap-grid-' + VERSION;
 const ASSETS = ['./', './index.html', './icon-192.png', './icon-512.png'];
 const MANIFEST = 'manifest.webmanifest';
